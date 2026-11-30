@@ -1,3 +1,4 @@
+import { execFileSync } from 'node:child_process';
 import { defineConfig, type Plugin } from 'vitest/config';
 
 /**
@@ -31,9 +32,58 @@ function cspPlugin(): Plugin {
   };
 }
 
+const COMMIT_HASH = /^[0-9a-f]{40}$/;
+
+/**
+ * The hash of the latest commit, from git or, failing that, GitHub
+ * Actions' GITHUB_SHA. Undefined when neither is available (e.g. a build
+ * from a source tarball without git).
+ */
+function commitHash(): string | undefined {
+  let hash: string | undefined;
+  try {
+    hash = execFileSync('git', ['rev-parse', 'HEAD'], {
+      encoding: 'utf8',
+      stdio: ['ignore', 'pipe', 'ignore'],
+    }).trim();
+  } catch {
+    hash = process.env['GITHUB_SHA'];
+  }
+  return hash !== undefined && COMMIT_HASH.test(hash) ? hash : undefined;
+}
+
+/**
+ * Stamps production builds with build-date (UTC, ISO 8601) and, when
+ * known, build-commit meta tags, to tell which version is deployed.
+ */
+function buildInfoPlugin(): Plugin {
+  return {
+    name: 'build-info-meta',
+    apply: 'build',
+    transformIndexHtml: () => {
+      const tags = [
+        {
+          tag: 'meta',
+          attrs: { name: 'build-date', content: new Date().toISOString() },
+          injectTo: 'head' as const,
+        },
+      ];
+      const hash = commitHash();
+      if (hash !== undefined) {
+        tags.push({
+          tag: 'meta',
+          attrs: { name: 'build-commit', content: hash },
+          injectTo: 'head',
+        });
+      }
+      return tags;
+    },
+  };
+}
+
 export default defineConfig({
   base: './',
-  plugins: [cspPlugin()],
+  plugins: [cspPlugin(), buildInfoPlugin()],
   build: {
     sourcemap: true,
     // The bundled item data (src/data/items.json, ~1 MB, ~130 kB gzipped)

@@ -47,6 +47,10 @@ The product specification (terms and features) is in @SPEC.md.
   Keep `package-lock.json` in sync as well: after any dependency change,
   run both `bun install` and `npm install` and commit both lockfiles.
 
+* Production builds stamp `index.html` with `build-date` (UTC, ISO 8601)
+  and, when git or `GITHUB_SHA` provides it, `build-commit` meta tags
+  (see `vite.config.ts`).
+
 * Storage: `localStorage` only, and only for the Crafter panel
   (`src/settings.ts`, key `craftalator.crafter.v1`). Treat stored data as
   untrusted: validate every field on load, falling back to defaults
